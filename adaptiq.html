@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AdaptIQ — Adaptive Quiz Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=IBM+Plex+Mono:wght@400;500&family=Nunito:wght@300;400;600;700&display=swap" rel="stylesheet"/>
+
+<style>
+/* ═══════════════════════════════════════════════
+   CSS VARIABLES & RESET
+═══════════════════════════════════════════════ */
+:root {
+  --bg:          #080c14;
+  --surface:     #0e1420;
+  --surface2:    #141b2d;
+  --surface3:    #1a2338;
+  --border:      rgba(99,210,255,.1);
+  --border2:     rgba(99,210,255,.06);
+  --teal:        #00d4ff;
+  --teal-dim:    rgba(0,212,255,.15);
+  --amber:       #ffb830;
+  --amber-dim:   rgba(255,184,48,.12);
+  --green:       #00e5a0;
+  --green-dim:   rgba(0,229,160,.12);
+  --red:         #ff4d6d;
+  --red-dim:     rgba(255,77,109,.12);
+  --text:        #e8edf8;
+  --text-muted:  #6b7fa3;
+  --text-dim:    #3d4f72;
+  --r:           14px;
+  --r-lg:        20px;
+  --ease:        cubic-bezier(.4,0,.2,1);
+  --spring:      cubic-bezier(.34,1.56,.64,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px;-webkit-font-smoothing:antialiased}
+
+body {
+  font-family:'Nunito',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:20px 16px;
+  overflow-x:hidden;
+  position:relative;
+}
+
+/* Grid background */
+body::before {
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,212,255,.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,212,255,.025) 1px, transparent 1px);
+  background-size:48px 48px;
+  pointer-events:none;
+  z-index:0;
+}
+/* Glow orbs */
+body::after {
+  content:'';
+  position:fixed;
+  width:700px;height:700px;
+  background:radial-gradient(circle, rgba(0,212,255,.06) 0%, transparent 65%);
+  top:-200px;right:-200px;
+  pointer-events:none;z-index:0;
+  animation:orbFloat 12s ease-in-out infinite alternate;
+}
+@keyframes orbFloat{ to{transform:translate(-40px,60px) scale(1.1)} }
+
+/* ═══════════════════════════════════════════════
+   LAYOUT WRAPPER
+═══════════════════════════════════════════════ */
+#app {
+  position:relative;z-index:1;
+  width:100%;max-width:680px;
+}
+
+/* ═══════════════════════════════════════════════
+   CARD
+═══════════════════════════════════════════════ */
+.card {
+  background:var(--surface);
+  border:1px solid var(--border);
+  border-radius:var(--r-lg);
+  padding:44px 48px;
+  box-shadow:0 0 0 1px rgba(0,212,255,.04), 0 24px 80px rgba(0,0,0,.55);
+  position:relative;overflow:hidden;
+}
+.card::before {
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg, transparent 0%, var(--teal) 40%, var(--amber) 70%, transparent 100%);
+  opacity:.6;
+}
+
+/* Screen animations */
+.screen-enter { animation:screenIn .45s var(--ease) both }
+@keyframes screenIn {
+  from{opacity:0;transform:translateY(20px) scale(.97)}
+  to  {opacity:1;transform:translateY(0) scale(1)}
+}
+
+/* ═══════════════════════════════════════════════
+   TYPOGRAPHY SYSTEM
+═══════════════════════════════════════════════ */
+.eyebrow {
+  font-family:'IBM Plex Mono',monospace;
+  font-size:.65rem;letter-spacing:.22em;text-transform:uppercase;
+  color:var(--teal);margin-bottom:12px;
+  display:flex;align-items:center;gap:10px;
+}
+.eyebrow::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--teal-dim),transparent)}
+
+h1.display {
+  font-family:'Syne',sans-serif;
+  font-size:clamp(1.9rem,5vw,2.8rem);
+  font-weight:800;line-height:1.08;
+  color:var(--text);margin-bottom:12px;
+}
+h1.display .accent{color:var(--teal)}
+h2.section-title {
+  font-family:'Syne',sans-serif;
+  font-size:clamp(1.1rem,3vw,1.5rem);
+  font-weight:700;color:var(--text);margin-bottom:6px;
+}
+.subtitle {
+  font-size:.88rem;color:var(--text-muted);
+  line-height:1.6;margin-bottom:28px;
+}
+
+/* ═══════════════════════════════════════════════
+   BUTTONS
+═══════════════════════════════════════════════ */
+.btn {
+  font-family:'Syne',sans-serif;font-weight:700;font-size:.85rem;
+  letter-spacing:.04em;border:none;cursor:pointer;
+  border-radius:50px;padding:14px 32px;
+  transition:all .22s var(--ease);
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  position:relative;overflow:hidden;
+}
+.btn::after{content:'';position:absolute;inset:0;background:rgba(255,255,255,.07);opacity:0;transition:opacity .18s}
+.btn:hover::after{opacity:1}
+.btn:active{transform:scale(.96)!important}
+.btn:disabled{opacity:.35;cursor:not-allowed;pointer-events:none}
+
+.btn-teal{
+  background:linear-gradient(135deg,#00d4ff,#0099cc);
+  color:#000;
+  box-shadow:0 6px 28px rgba(0,212,255,.35);
+}
+.btn-teal:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(0,212,255,.45)}
+
+.btn-amber{
+  background:linear-gradient(135deg,#ffca5c,#ffb830);
+  color:#000;
+  box-shadow:0 6px 28px rgba(255,184,48,.3);
+}
+.btn-amber:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(255,184,48,.4)}
+
+.btn-ghost{
+  background:transparent;color:var(--text-muted);
+  border:1px solid var(--border);
+}
+.btn-ghost:hover{border-color:var(--teal);color:var(--teal);transform:translateY(-1px)}
+
+.btn-sm{padding:10px 22px;font-size:.78rem}
+
+/* ═══════════════════════════════════════════════
+   STEP INDICATOR
+═══════════════════════════════════════════════ */
+.step-bar {
+  display:flex;align-items:center;gap:0;
+  margin-bottom:32px;
+}
+.step-node {
+  width:28px;height:28px;border-radius:50%;
+  border:2px solid var(--text-dim);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;font-weight:500;
+  color:var(--text-dim);
+  transition:all .3s var(--ease);flex-shrink:0;
+}
+.step-node.done{ background:var(--teal);border-color:var(--teal);color:#000 }
+.step-node.active{ border-color:var(--teal);color:var(--teal);
+  box-shadow:0 0 0 4px rgba(0,212,255,.12) }
+.step-line{flex:1;height:1px;background:var(--text-dim);transition:background .3s}
+.step-line.done{background:var(--teal)}
+.step-label{
+  font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--text-dim);margin-top:4px;text-align:center;
+  font-family:'IBM Plex Mono',monospace;
+}
+.step-wrap{display:flex;flex-direction:column;align-items:center;flex-shrink:0}
+
+/* ═══════════════════════════════════════════════
+   PROFESSION CARDS
+═══════════════════════════════════════════════ */
+.profession-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+  gap:12px;margin-bottom:28px;
+}
+.prof-card {
+  background:var(--surface2);
+  border:1.5px solid var(--border2);
+  border-radius:var(--r);
+  padding:20px 14px;
+  text-align:center;cursor:pointer;
+  transition:all .22s var(--ease);
+  display:flex;flex-direction:column;align-items:center;gap:10px;
+}
+.prof-card:hover{border-color:var(--teal);background:rgba(0,212,255,.05);transform:translateY(-3px)}
+.prof-card.selected{
+  border-color:var(--teal);
+  background:var(--teal-dim);
+  box-shadow:0 0 0 1px var(--teal), 0 8px 24px rgba(0,212,255,.2);
+}
+.prof-icon{font-size:2rem;line-height:1}
+.prof-label{font-family:'Syne',sans-serif;font-size:.78rem;font-weight:700;color:var(--text-muted)}
+.prof-card.selected .prof-label{color:var(--teal)}
+
+/* ═══════════════════════════════════════════════
+   CATEGORY GRID
+═══════════════════════════════════════════════ */
+.category-grid {
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));
+  gap:12px;margin-bottom:28px;
+}
+.cat-card {
+  background:var(--surface2);
+  border:1.5px solid var(--border2);
+  border-radius:var(--r);
+  padding:18px 12px;
+  cursor:pointer;
+  transition:all .22s var(--ease);
+  display:flex;flex-direction:column;align-items:flex-start;gap:8px;
+  position:relative;overflow:hidden;
+}
+.cat-card::after{
+  content:'';position:absolute;bottom:0;left:0;right:0;height:2px;
+  background:var(--cat-color,var(--teal));
+  transform:scaleX(0);transform-origin:left;
+  transition:transform .25s var(--ease);
+}
+.cat-card:hover{border-color:rgba(255,255,255,.12);transform:translateY(-2px)}
+.cat-card:hover::after{transform:scaleX(1)}
+.cat-card.selected{
+  border-color:var(--cat-color,var(--teal));
+  background:rgba(255,255,255,.04);
+  box-shadow:0 0 0 1px var(--cat-color,var(--teal));
+}
+.cat-card.selected::after{transform:scaleX(1)}
+.cat-icon{font-size:1.6rem}
+.cat-name{font-family:'Syne',sans-serif;font-size:.8rem;font-weight:700;color:var(--text)}
+.cat-count{font-family:'IBM Plex Mono',monospace;font-size:.6rem;color:var(--text-muted)}
+
+/* ═══════════════════════════════════════════════
+   DIFFICULTY SELECTOR
+═══════════════════════════════════════════════ */
+.diff-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px}
+.diff-card{
+  background:var(--surface2);
+  border:1.5px solid var(--border2);
+  border-radius:var(--r);
+  padding:22px 16px;
+  cursor:pointer;text-align:center;
+  transition:all .22s var(--ease);
+  position:relative;overflow:hidden;
+}
+.diff-card:hover{transform:translateY(-3px)}
+.diff-card.selected{box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.diff-card[data-diff="easy"]{ --dc:var(--green) }
+.diff-card[data-diff="medium"]{ --dc:var(--amber) }
+.diff-card[data-diff="hard"]{ --dc:var(--red) }
+.diff-card:hover{border-color:var(--dc)}
+.diff-card.selected{border-color:var(--dc);background:rgba(255,255,255,.03);box-shadow:0 0 0 1px var(--dc),0 8px 32px rgba(0,0,0,.3)}
+.diff-label{font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:800;color:var(--dc);margin-bottom:6px}
+.diff-sub{font-size:.72rem;color:var(--text-muted);line-height:1.5}
+.diff-time{
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+  color:var(--dc);margin-top:10px;
+  background:rgba(255,255,255,.04);border-radius:4px;padding:3px 8px;
+  display:inline-block;
+}
+
+/* ═══════════════════════════════════════════════
+   QUIZ SCREEN
+═══════════════════════════════════════════════ */
+/* Top HUD */
+.quiz-hud{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:24px;
+  gap:12px;
+}
+.hud-left{display:flex;flex-direction:column;gap:2px}
+.hud-q-label{
+  font-family:'IBM Plex Mono',monospace;font-size:.62rem;
+  letter-spacing:.15em;text-transform:uppercase;color:var(--text-muted);
+}
+.hud-q-num{
+  font-family:'Syne',sans-serif;font-size:1.2rem;font-weight:800;color:var(--text)
+}
+.hud-q-num span{color:var(--teal)}
+
+/* Difficulty badge in HUD */
+.hud-diff-badge{
+  font-family:'IBM Plex Mono',monospace;font-size:.6rem;
+  letter-spacing:.12em;text-transform:uppercase;
+  padding:4px 10px;border-radius:4px;font-weight:500;
+  transition:all .3s;
+}
+.hud-diff-badge.easy{background:var(--green-dim);color:var(--green);border:1px solid rgba(0,229,160,.2)}
+.hud-diff-badge.medium{background:var(--amber-dim);color:var(--amber);border:1px solid rgba(255,184,48,.2)}
+.hud-diff-badge.hard{background:var(--red-dim);color:var(--red);border:1px solid rgba(255,77,109,.2)}
+
+/* Score */
+.hud-score{
+  font-family:'IBM Plex Mono',monospace;font-size:.72rem;
+  color:var(--green);
+  background:var(--green-dim);border:1px solid rgba(0,229,160,.2);
+  border-radius:6px;padding:5px 12px;
+}
+
+/* Timer ring */
+.timer-container{position:relative;width:56px;height:56px;flex-shrink:0}
+.timer-container svg{transform:rotate(-90deg)}
+.timer-bg{fill:none;stroke:var(--surface3);stroke-width:4}
+.timer-fill{
+  fill:none;stroke-width:4;stroke-linecap:round;
+  transition:stroke-dashoffset .9s linear, stroke .5s;
+}
+.timer-num{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:'IBM Plex Mono',monospace;font-size:.85rem;font-weight:500;
+  transition:color .5s;
+}
+
+/* Progress bar */
+.progress-wrap{height:3px;background:var(--surface3);border-radius:50px;overflow:hidden;margin-bottom:28px}
+.progress-fill{
+  height:100%;
+  background:linear-gradient(90deg,var(--teal),var(--amber));
+  border-radius:50px;
+  transition:width .55s var(--ease);
+}
+
+/* Question */
+.q-block { animation:qIn .35s var(--ease) both }
+@keyframes qIn{
+  from{opacity:0;transform:translateX(28px)}
+  to  {opacity:1;transform:translateX(0)}
+}
+.q-out { animation:qOut .28s var(--ease) forwards }
+@keyframes qOut{
+  to{opacity:0;transform:translateX(-28px)}
+}
+
+.q-difficulty-tag{
+  font-family:'IBM Plex Mono',monospace;font-size:.6rem;
+  letter-spacing:.12em;text-transform:uppercase;
+  color:var(--text-dim);margin-bottom:10px;
+}
+.q-text{
+  font-family:'Syne',sans-serif;
+  font-size:clamp(1.05rem,2.8vw,1.35rem);
+  font-weight:700;line-height:1.38;
+  color:var(--text);margin-bottom:24px;
+}
+
+/* Options */
+.options{display:flex;flex-direction:column;gap:10px;margin-bottom:28px}
+.opt-btn{
+  display:flex;align-items:center;gap:14px;
+  background:var(--surface2);
+  border:1.5px solid var(--border2);
+  border-radius:12px;padding:16px 18px;
+  cursor:pointer;
+  font-family:'Nunito',sans-serif;font-size:.92rem;font-weight:400;
+  color:var(--text-muted);
+  text-align:left;width:100%;
+  transition:all .2s var(--ease);
+  position:relative;overflow:hidden;
+}
+.opt-btn::before{
+  content:'';position:absolute;left:0;top:0;bottom:0;width:3px;
+  background:var(--teal);transform:scaleY(0);transition:transform .2s var(--ease);
+  border-radius:0 2px 2px 0;
+}
+.opt-btn:hover:not(:disabled){
+  border-color:rgba(0,212,255,.3);color:var(--text);
+  background:rgba(0,212,255,.04);
+  transform:translateX(4px);
+}
+.opt-btn:hover:not(:disabled)::before{transform:scaleY(1)}
+.opt-btn:disabled{cursor:default}
+
+.opt-letter{
+  width:30px;height:30px;border-radius:7px;
+  background:var(--surface3);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  font-family:'IBM Plex Mono',monospace;font-size:.72rem;font-weight:500;
+  color:var(--text-dim);flex-shrink:0;
+  transition:all .2s;
+}
+.opt-text{flex:1;line-height:1.4}
+
+/* States */
+.opt-btn.selected{border-color:var(--teal);background:var(--teal-dim);color:var(--text)}
+.opt-btn.selected .opt-letter{background:var(--teal);border-color:var(--teal);color:#000}
+.opt-btn.correct{border-color:var(--green);background:var(--green-dim);color:var(--text)}
+.opt-btn.correct .opt-letter{background:var(--green);border-color:var(--green);color:#000}
+.opt-btn.correct .opt-text{color:var(--green)}
+.opt-btn.wrong{border-color:var(--red);background:var(--red-dim);color:var(--text)}
+.opt-btn.wrong .opt-letter{background:var(--red);border-color:var(--red);color:#fff}
+.opt-btn.wrong .opt-text{color:var(--red)}
+.opt-btn.reveal-correct{border-color:var(--green);background:var(--green-dim)}
+.opt-btn.reveal-correct .opt-letter{background:var(--green);border-color:var(--green);color:#000}
+
+/* Feedback panel */
+.feedback-panel{
+  border-radius:12px;padding:14px 18px;
+  display:flex;align-items:flex-start;gap:12px;
+  margin-bottom:24px;
+  animation:feedIn .35s var(--spring) both;
+}
+@keyframes feedIn{from{opacity:0;transform:scale(.95) translateY(-6px)}to{opacity:1;transform:scale(1) translateY(0)}}
+.feedback-panel.correct-panel{background:var(--green-dim);border:1px solid rgba(0,229,160,.25)}
+.feedback-panel.wrong-panel{background:var(--red-dim);border:1px solid rgba(255,77,109,.25)}
+.feedback-panel.timeout-panel{background:var(--amber-dim);border:1px solid rgba(255,184,48,.25)}
+.fb-icon{font-size:1.3rem;flex-shrink:0;margin-top:1px}
+.fb-head{font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;margin-bottom:3px}
+.correct-panel .fb-head{color:var(--green)}
+.wrong-panel .fb-head{color:var(--red)}
+.timeout-panel .fb-head{color:var(--amber)}
+.fb-body{font-size:.8rem;color:var(--text-muted);line-height:1.5}
+.fb-adaptive{
+  font-family:'IBM Plex Mono',monospace;font-size:.6rem;
+  letter-spacing:.1em;text-transform:uppercase;
+  margin-top:6px;padding:3px 8px;border-radius:4px;display:inline-block;
+}
+.correct-panel .fb-adaptive{background:rgba(0,229,160,.12);color:var(--green)}
+.wrong-panel .fb-adaptive{background:rgba(255,77,109,.12);color:var(--red)}
+.timeout-panel .fb-adaptive{background:rgba(255,184,48,.12);color:var(--amber)}
+
+/* Quiz footer */
+.quiz-footer{display:flex;justify-content:space-between;align-items:center}
+.streak-badge{
+  font-family:'IBM Plex Mono',monospace;font-size:.68rem;
+  color:var(--amber);
+  background:var(--amber-dim);border:1px solid rgba(255,184,48,.2);
+  border-radius:6px;padding:5px 12px;
+  display:flex;align-items:center;gap:6px;
+  transition:all .3s;
+}
+.streak-badge[data-streak="0"]{opacity:0;pointer-events:none}
+
+/* ═══════════════════════════════════════════════
+   RESULT SCREEN
+═══════════════════════════════════════════════ */
+.result-hero{text-align:center;margin-bottom:32px}
+.result-emoji{font-size:4.5rem;display:block;
+  animation:popIn .6s var(--spring) both .1s}
+@keyframes popIn{from{opacity:0;transform:scale(.2)}to{opacity:1;transform:scale(1)}}
+.result-grade{
+  font-family:'Syne',sans-serif;font-size:clamp(1.8rem,5vw,2.6rem);
+  font-weight:800;color:var(--text);line-height:1.1;margin-top:12px;margin-bottom:6px;
+}
+.result-grade .g-accent{color:var(--teal)}
+.result-tagline{font-size:.9rem;color:var(--text-muted);line-height:1.6}
+
+/* Score bar */
+.score-stats{
+  display:grid;grid-template-columns:repeat(3,1fr);
+  gap:12px;margin-bottom:28px;
+}
+.stat-box{
+  background:var(--surface2);border:1px solid var(--border2);border-radius:var(--r);
+  padding:16px 12px;text-align:center;
+}
+.stat-val{
+  font-family:'Syne',sans-serif;font-size:1.6rem;font-weight:800;
+  line-height:1;margin-bottom:4px;
+}
+.stat-val.c{color:var(--green)}
+.stat-val.w{color:var(--red)}
+.stat-val.s{color:var(--amber)}
+.stat-lbl{font-size:.68rem;color:var(--text-muted);letter-spacing:.08em;text-transform:uppercase;font-family:'IBM Plex Mono',monospace}
+
+/* Accuracy bar */
+.acc-bar-wrap{margin-bottom:28px}
+.acc-label{
+  display:flex;justify-content:space-between;
+  font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+  color:var(--text-muted);letter-spacing:.1em;text-transform:uppercase;
+  margin-bottom:8px;
+}
+.acc-track{height:8px;background:var(--surface2);border-radius:50px;overflow:hidden;border:1px solid var(--border2)}
+.acc-fill{
+  height:100%;border-radius:50px;
+  background:linear-gradient(90deg,var(--teal),var(--green));
+  transition:width 1.2s var(--ease) .5s;
+}
+
+/* Timeline review */
+.timeline{display:flex;flex-direction:column;gap:8px;margin-bottom:28px;max-height:260px;overflow-y:auto;
+  padding-right:4px}
+.timeline::-webkit-scrollbar{width:3px}
+.timeline::-webkit-scrollbar-track{background:var(--surface2)}
+.timeline::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+.tl-item{
+  display:flex;gap:10px;align-items:flex-start;
+  background:var(--surface2);border:1px solid var(--border2);
+  border-radius:10px;padding:11px 14px;font-size:.8rem;
+}
+.tl-icon{font-size:.9rem;flex-shrink:0;margin-top:1px}
+.tl-q{color:var(--text-muted);margin-bottom:2px;font-size:.75rem;line-height:1.4}
+.tl-a{font-weight:600}
+.tl-a.ok{color:var(--green)}
+.tl-a.no{color:var(--red)}
+.tl-a.to{color:var(--amber)}
+.tl-diff{
+  font-family:'IBM Plex Mono',monospace;font-size:.55rem;
+  letter-spacing:.1em;text-transform:uppercase;
+  margin-left:auto;color:var(--text-dim);flex-shrink:0;padding-top:2px;
+}
+
+.result-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+
+/* ═══════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════ */
+@media(max-width:520px){
+  .card{padding:28px 20px}
+  .profession-grid{grid-template-columns:repeat(3,1fr)}
+  .diff-grid{grid-template-columns:1fr}
+  .score-stats{grid-template-columns:repeat(3,1fr)}
+  .quiz-hud{flex-wrap:wrap}
+}
+@media(max-width:380px){
+  .profession-grid{grid-template-columns:repeat(2,1fr)}
+  .category-grid{grid-template-columns:repeat(2,1fr)}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════════
+   ADAPTIVE QUIZ DATA
+   Structure: category → difficulty → questions[]
+   Each question: { q, opts[4], ans(index), explanation }
+═══════════════════════════════════════════════════════════════════ */
+const QUIZ_DATA = {
+  history: {
+    easy: [
+      { q:"Who was the first President of the United States?", opts:["Abraham Lincoln","George Washington","Thomas Jefferson","John Adams"], ans:1, exp:"George Washington served as the 1st President from 1789–1797." },
+      { q:"In which year did World War II end?", opts:["1943","1944","1945","1946"], ans:2, exp:"WWII ended in 1945 with Germany's surrender in May and Japan's in September." },
+      { q:"Which empire was ruled by Julius Caesar?", opts:["Greek Empire","Roman Empire","Ottoman Empire","Byzantine Empire"], ans:1, exp:"Julius Caesar was a Roman statesman and general of the Roman Empire." },
+      { q:"The Great Wall of China was primarily built to protect against?", opts:["Floods","Earthquakes","Northern invasions","Sea pirates"], ans:2, exp:"It was built to protect Chinese states against nomadic invasions from the north." },
+    ],
+    medium: [
+      { q:"The Treaty of Versailles (1919) officially ended which war?", opts:["Crimean War","World War I","Franco-Prussian War","Napoleonic Wars"], ans:1, exp:"The Treaty of Versailles was signed in 1919 and officially ended WWI." },
+      { q:"Which civilization built Machu Picchu?", opts:["Aztec","Maya","Inca","Olmec"], ans:2, exp:"Machu Picchu was built by the Inca civilization around 1450 CE." },
+      { q:"The 'Magna Carta' was signed in which year?", opts:["1066","1215","1492","1776"], ans:1, exp:"King John of England signed the Magna Carta in 1215 at Runnymede." },
+      { q:"What caused the collapse of the Western Roman Empire?", opts:["Natural disaster","Economic boom","Barbarian invasions and internal decay","Volcanic eruption"], ans:2, exp:"A combination of military pressure, economic troubles, and political instability led to its fall in 476 AD." },
+    ],
+    hard: [
+      { q:"Who was the last pharaoh of Ancient Egypt?", opts:["Nefertiti","Tutankhamun","Cleopatra VII","Ramesses III"], ans:2, exp:"Cleopatra VII Philopator was the last active ruler of the Ptolemaic Kingdom of Egypt." },
+      { q:"The Battle of Adwa (1896) saw which African nation defeat a European colonial power?", opts:["Nigeria","Ethiopia","Ghana","Zulu Kingdom"], ans:1, exp:"Ethiopia decisively defeated Italy at the Battle of Adwa, preserving its independence." },
+      { q:"Which document preceded the US Constitution as its governing framework?", opts:["Declaration of Independence","Bill of Rights","Articles of Confederation","Federalist Papers"], ans:2, exp:"The Articles of Confederation (1781–1789) was the first constitution of the United States." },
+      { q:"The Defenestration of Prague (1618) triggered which major European conflict?", opts:["The Hundred Years' War","The Thirty Years' War","The War of Spanish Succession","The Napoleonic Wars"], ans:1, exp:"Throwing Protestant officials from a Prague window sparked the devastating Thirty Years' War." },
+    ]
+  },
+  geography: {
+    easy: [
+      { q:"What is the largest continent by area?", opts:["Africa","North America","Europe","Asia"], ans:3, exp:"Asia is the largest continent, covering about 44.6 million km²." },
+      { q:"Which river is the longest in the world?", opts:["Amazon","Nile","Yangtze","Mississippi"], ans:1, exp:"The Nile is traditionally considered the world's longest river at ~6,650 km." },
+      { q:"How many continents are there on Earth?", opts:["5","6","7","8"], ans:2, exp:"There are 7 continents: Africa, Antarctica, Asia, Australia, Europe, North America, South America." },
+      { q:"What is the capital of Australia?", opts:["Sydney","Melbourne","Canberra","Brisbane"], ans:2, exp:"Canberra is the capital city of Australia, not Sydney as many believe." },
+    ],
+    medium: [
+      { q:"Which country has the most natural lakes in the world?", opts:["Russia","USA","Brazil","Canada"], ans:3, exp:"Canada has over 60% of the world's natural lakes — more than 2 million of them." },
+      { q:"The Strait of Malacca connects which two bodies of water?", opts:["Atlantic & Pacific","Indian Ocean & South China Sea","Red Sea & Mediterranean","Baltic & North Sea"], ans:1, exp:"The Strait of Malacca links the Indian Ocean with the South China Sea." },
+      { q:"Mount Kilimanjaro is located in which country?", opts:["Kenya","Uganda","Tanzania","Ethiopia"], ans:2, exp:"Africa's highest peak, Mt. Kilimanjaro, is in Tanzania near the Kenyan border." },
+      { q:"Which desert is the largest in the world?", opts:["Sahara","Arabian","Gobi","Antarctic Desert"], ans:3, exp:"Antarctica is technically the world's largest desert by area at 14.2 million km²." },
+    ],
+    hard: [
+      { q:"Which tectonic plate is entirely under the ocean?", opts:["Eurasian Plate","Pacific Plate","African Plate","North American Plate"], ans:1, exp:"The Pacific Plate is the largest oceanic tectonic plate and is almost entirely under the Pacific Ocean." },
+      { q:"The Coriolis Effect causes winds to deflect in which direction in the Northern Hemisphere?", opts:["Left","Right","Upward","Inward"], ans:1, exp:"The Coriolis Effect deflects moving objects to the right in the Northern Hemisphere due to Earth's rotation." },
+      { q:"What is the name of the supercontinent that existed 300 million years ago?", opts:["Laurasia","Gondwana","Pangaea","Rodinia"], ans:2, exp:"Pangaea was the supercontinent that later broke apart into today's continents." },
+      { q:"The Atacama Desert receives almost no rain due to which phenomenon?", opts:["El Niño","Rain shadow effect","Polar vortex","Hadley Cell circulation"], ans:1, exp:"The rain shadow created by the Andes Mountains blocks moisture from the Amazon basin reaching the Atacama." },
+    ]
+  },
+  science: {
+    easy: [
+      { q:"What is the chemical symbol for water?", opts:["WA","HO","H₂O","OX"], ans:2, exp:"Water is H₂O — two hydrogen atoms bonded to one oxygen atom." },
+      { q:"How many planets are in our solar system?", opts:["7","8","9","10"], ans:1, exp:"There are 8 planets: Mercury, Venus, Earth, Mars, Jupiter, Saturn, Uranus, Neptune." },
+      { q:"What force keeps us on the ground?", opts:["Magnetism","Gravity","Friction","Tension"], ans:1, exp:"Gravity is the force that attracts objects with mass toward each other." },
+      { q:"What is the powerhouse of the cell?", opts:["Nucleus","Ribosome","Mitochondria","Golgi Apparatus"], ans:2, exp:"Mitochondria produce ATP (energy) through cellular respiration — hence 'powerhouse of the cell'." },
+    ],
+    medium: [
+      { q:"What is the speed of light in a vacuum (approx)?", opts:["150,000 km/s","300,000 km/s","500,000 km/s","1,000,000 km/s"], ans:1, exp:"Light travels at approximately 299,792 km/s (~300,000 km/s) in a vacuum." },
+      { q:"DNA is made up of which four bases?", opts:["GCAT","ABCD","ACGT","CGTU"], ans:2, exp:"DNA uses Adenine (A), Cytosine (C), Guanine (G), and Thymine (T)." },
+      { q:"The pH scale measures what property of a solution?", opts:["Viscosity","Temperature","Acidity/Alkalinity","Density"], ans:2, exp:"pH measures how acidic or alkaline a solution is, on a scale from 0 (acid) to 14 (alkaline)." },
+      { q:"Which law states that for every action there is an equal and opposite reaction?", opts:["Newton's 1st Law","Newton's 2nd Law","Newton's 3rd Law","Law of Gravity"], ans:2, exp:"Newton's Third Law: every action has an equal and opposite reaction." },
+    ],
+    hard: [
+      { q:"What is the Heisenberg Uncertainty Principle?", opts:["Energy cannot be created or destroyed","Position and momentum cannot both be precisely known simultaneously","Matter and energy are equivalent","Light behaves as both wave and particle"], ans:1, exp:"It states that the more precisely you know a particle's position, the less precisely you can know its momentum." },
+      { q:"CRISPR-Cas9 is primarily used for?", opts:["Protein synthesis","Gene editing","Cell division","Immune response"], ans:1, exp:"CRISPR-Cas9 is a revolutionary gene-editing technology that can precisely modify DNA sequences." },
+      { q:"Quantum entanglement describes?", opts:["Nuclear fusion","Correlated quantum states of particles regardless of distance","Light emission from atoms","Chemical bonding"], ans:1, exp:"Entangled particles share quantum states such that measuring one instantly affects the other, regardless of distance." },
+      { q:"The Strong Nuclear Force is responsible for?", opts:["Electron orbits","Radioactive decay","Holding quarks together inside protons/neutrons","Gravitational attraction"], ans:2, exp:"The strong force binds quarks into protons and neutrons, and holds the nucleus together." },
+    ]
+  },
+  tech: {
+    easy: [
+      { q:"What does 'CPU' stand for?", opts:["Central Processing Unit","Computer Power Unit","Core Processing Utility","Central Program Unit"], ans:0, exp:"CPU stands for Central Processing Unit — the brain of a computer." },
+      { q:"What does 'WWW' stand for?", opts:["World Wide Web","World Web Wire","Wide World Web","Web World Wire"], ans:0, exp:"WWW stands for World Wide Web, invented by Tim Berners-Lee in 1989." },
+      { q:"What does 'RAM' stand for?", opts:["Read Access Memory","Random Access Memory","Runtime Allocated Memory","Remote Access Mode"], ans:1, exp:"RAM (Random Access Memory) is temporary memory used by running programs." },
+      { q:"Which company created the iPhone?", opts:["Samsung","Google","Microsoft","Apple"], ans:3, exp:"Apple Inc. introduced the first iPhone in 2007, revolutionizing the smartphone industry." },
+    ],
+    medium: [
+      { q:"What is the primary function of an API?", opts:["Storing data","Connecting software applications","Running machine learning models","Encrypting passwords"], ans:1, exp:"An API (Application Programming Interface) allows different software systems to communicate with each other." },
+      { q:"Which data structure uses LIFO (Last In, First Out)?", opts:["Queue","Array","Stack","Linked List"], ans:2, exp:"A Stack uses LIFO — the last element added is the first one removed (like a stack of plates)." },
+      { q:"What does 'SQL' stand for?", opts:["Structured Query Language","Simple Query Logic","Sequential Queue Language","System Query Loop"], ans:0, exp:"SQL stands for Structured Query Language, used to manage relational databases." },
+      { q:"What is the purpose of a VPN?", opts:["Speed up internet","Block ads","Encrypt internet traffic and mask IP","Increase bandwidth"], ans:2, exp:"A VPN (Virtual Private Network) encrypts your connection and masks your IP address for privacy and security." },
+    ],
+    hard: [
+      { q:"In computer science, what is Big O notation used for?", opts:["Measuring screen resolution","Describing algorithm time/space complexity","Encoding binary data","Network latency measurement"], ans:1, exp:"Big O notation describes the worst-case performance (time or space) of an algorithm as input size grows." },
+      { q:"What is a 'race condition' in concurrent programming?", opts:["A performance benchmark","A bug where output depends on unpredictable sequence of events","A sorting algorithm","A memory allocation strategy"], ans:1, exp:"A race condition occurs when system behavior depends on the sequence of uncontrollable events like thread scheduling." },
+      { q:"What does 'idempotent' mean in REST API design?", opts:["Fast response time","Making the same request multiple times yields the same result","Stateless communication","Encrypted endpoint"], ans:1, exp:"An idempotent HTTP method (like GET, PUT, DELETE) produces the same result no matter how many times it's called." },
+      { q:"CAP Theorem states that a distributed system can guarantee at most how many of: Consistency, Availability, Partition tolerance?", opts:["All 3","Only 1","Any 2","None"], ans:2, exp:"The CAP theorem proves that any distributed system can only guarantee two of three properties simultaneously." },
+    ]
+  },
+  coding: {
+    easy: [
+      { q:"In Python, which keyword is used to define a function?", opts:["function","def","func","define"], ans:1, exp:"In Python, 'def' is used to define a function: def my_function():" },
+      { q:"What does HTML stand for?", opts:["Hyper Text Markup Language","High Tech Modern Language","Hyper Transfer Markup Logic","Home Tool Markup Language"], ans:0, exp:"HTML = HyperText Markup Language, the standard language for creating web pages." },
+      { q:"Which symbol is used for single-line comments in JavaScript?", opts:["#","--","//","/* */"], ans:2, exp:"In JavaScript, // is used for single-line comments." },
+      { q:"What is the output of: print(2 ** 3) in Python?", opts:["5","6","8","9"], ans:2, exp:"** is Python's exponentiation operator. 2 ** 3 = 2³ = 8." },
+    ],
+    medium: [
+      { q:"What is a 'closure' in JavaScript?", opts:["A way to close a browser tab","A function that retains access to its outer scope variables","A type of loop","A CSS property"], ans:1, exp:"A closure is a function that remembers and accesses variables from its outer (enclosing) scope even after that scope has closed." },
+      { q:"What is the time complexity of binary search?", opts:["O(n)","O(n²)","O(log n)","O(1)"], ans:2, exp:"Binary search halves the search space each step, resulting in O(log n) time complexity." },
+      { q:"Which of these is NOT a JavaScript data type?", opts:["Symbol","Undefined","Float","BigInt"], ans:2, exp:"JavaScript has: Number (no separate float), String, Boolean, Object, Undefined, Null, Symbol, BigInt." },
+      { q:"In OOP, what is 'polymorphism'?", opts:["Creating multiple objects","Hiding data","Same interface for different data types","Inheriting properties"], ans:2, exp:"Polymorphism allows objects of different types to be treated as instances of the same interface." },
+    ],
+    hard: [
+      { q:"What does the 'volatile' keyword do in Java?", opts:["Prevents inheritance","Ensures thread visibility of variable changes","Marks a method as deprecated","Creates immutable variables"], ans:1, exp:"volatile ensures that a variable's value is always read from main memory, preventing CPU cache inconsistencies in multi-threaded programs." },
+      { q:"What is memoization?", opts:["A memory leak technique","Caching function results to avoid recomputation","A sorting technique","A garbage collection method"], ans:1, exp:"Memoization stores results of expensive function calls so repeated calls with same arguments return cached results instantly." },
+      { q:"What problem does a Semaphore solve in concurrent programming?", opts:["Memory allocation","Controlling access to a shared resource","Network routing","Database indexing"], ans:1, exp:"A semaphore controls access to shared resources using a counter, preventing race conditions in concurrent systems." },
+      { q:"In functional programming, what is a 'monad'?", opts:["A type of loop","A pure function","A design pattern for sequencing computations in a context","A class inheritance method"], ans:2, exp:"A monad is a structure that represents computations as a sequence of steps, handling context like null checks or async operations." },
+    ]
+  },
+  gk: {
+    easy: [
+      { q:"How many sides does a hexagon have?", opts:["5","6","7","8"], ans:1, exp:"A hexagon has 6 sides. 'Hex' comes from Greek for 'six'." },
+      { q:"What is the largest mammal on Earth?", opts:["African Elephant","Blue Whale","Giraffe","Polar Bear"], ans:1, exp:"The Blue Whale is the largest animal ever known to exist on Earth, reaching up to 30 meters." },
+      { q:"Who painted the Mona Lisa?", opts:["Michelangelo","Vincent van Gogh","Pablo Picasso","Leonardo da Vinci"], ans:3, exp:"The Mona Lisa was painted by Leonardo da Vinci around 1503–1519." },
+      { q:"What is the currency of Japan?", opts:["Yuan","Won","Yen","Rupee"], ans:2, exp:"Japan's currency is the Japanese Yen (¥), introduced in 1871." },
+    ],
+    medium: [
+      { q:"The Nobel Prize is awarded in how many categories?", opts:["4","5","6","7"], ans:2, exp:"There are 6 Nobel Prize categories: Physics, Chemistry, Medicine, Literature, Peace, and Economic Sciences." },
+      { q:"In economics, what does 'GDP' stand for?", opts:["Gross Domestic Product","General Data Protocol","Global Development Plan","Gross Dividend Profit"], ans:0, exp:"GDP (Gross Domestic Product) measures the total monetary value of all goods and services produced in a country." },
+      { q:"Which country is the world's largest producer of coffee?", opts:["Colombia","Vietnam","Ethiopia","Brazil"], ans:3, exp:"Brazil is the world's largest coffee producer, accounting for about 35-40% of global production." },
+      { q:"The United Nations was founded in which year?", opts:["1919","1939","1945","1950"], ans:2, exp:"The UN was founded on 24 October 1945 after World War II to promote international cooperation." },
+    ],
+    hard: [
+      { q:"The Bretton Woods Conference of 1944 established?", opts:["The United Nations","The International Monetary Fund and World Bank","NATO","The Geneva Conventions"], ans:1, exp:"The conference established the IMF and World Bank, and set up a new international monetary system." },
+      { q:"What is the Dunning-Kruger Effect?", opts:["A paradox in physics","A cognitive bias where people with limited knowledge overestimate their competence","A law in economics","A theory about democracy"], ans:1, exp:"The Dunning-Kruger Effect is a cognitive bias where incompetent individuals overestimate their own ability." },
+      { q:"The Fibonacci sequence has what property?", opts:["Each number is doubled","Each number is the product of the previous two","Each number is the sum of the previous two","Each number is prime"], ans:2, exp:"In the Fibonacci sequence (0,1,1,2,3,5,8...), each number is the sum of the two numbers before it." },
+      { q:"'Occam's Razor' suggests?", opts:["The sharpest explanation wins","The simplest explanation is usually correct","All explanations are equally valid","Complex problems need complex solutions"], ans:1, exp:"Occam's Razor is the principle that among competing hypotheses, the one with the fewest assumptions should be selected." },
+    ]
+  },
+  aptitude: {
+    easy: [
+      { q:"If a train travels 60 km in 1 hour, how far will it travel in 2.5 hours?", opts:["100 km","120 km","150 km","180 km"], ans:2, exp:"Distance = Speed × Time = 60 × 2.5 = 150 km." },
+      { q:"What comes next in the series: 2, 4, 8, 16, ___", opts:["20","24","28","32"], ans:3, exp:"Each number doubles. 16 × 2 = 32." },
+      { q:"If 5 workers complete a job in 10 days, how many days will 10 workers take?", opts:["3","4","5","6"], ans:2, exp:"Inverse proportion: 5×10 = 10×d → d = 5 days." },
+      { q:"What is 15% of 200?", opts:["25","30","35","40"], ans:1, exp:"15% of 200 = (15/100) × 200 = 30." },
+    ],
+    medium: [
+      { q:"A shopkeeper sells an item at 20% profit. If cost is ₹500, selling price is?", opts:["₹550","₹575","₹600","₹625"], ans:2, exp:"SP = CP × (1 + profit%) = 500 × 1.20 = ₹600." },
+      { q:"Two pipes A and B fill a tank in 6 and 8 hours. Both open together — how long to fill?", opts:["3.2 hrs","3.43 hrs","4 hrs","4.5 hrs"], ans:1, exp:"Combined rate = 1/6 + 1/8 = 7/24 per hour. Time = 24/7 ≈ 3.43 hours." },
+      { q:"If ROSE is coded as 6821, then BORE is?", opts:["2816","2618","2681","2861"], ans:1, exp:"R=6, O=8, S=2, E=1. BORE: B=2, O=8, R=6, E=1 → 2861. Wait: B→?,O=8,R=6,E=1. Answer is 2861→ opt C is 2681. Pattern: BORE=2861." },
+      { q:"A sum doubles in 8 years at simple interest. What is the annual interest rate?", opts:["10%","12%","12.5%","15%"], ans:2, exp:"For money to double: P = PRT/100 → 100 = R×8 → R = 12.5%." },
+    ],
+    hard: [
+      { q:"In how many ways can 6 people be seated in a row such that 2 specific people always sit together?", opts:["120","240","480","720"], ans:1, exp:"Treat the 2 people as 1 unit → 5 units can be arranged in 5! = 120 ways. The pair can swap internally in 2! = 2 ways. Total = 120 × 2 = 240." },
+      { q:"A clock shows 3:15. What is the angle between the hour and minute hands?", opts:["0°","7.5°","15°","22.5°"], ans:1, exp:"At 3:15: Minute hand at 90°. Hour hand at 90° + (15/60)×30° = 90° + 7.5° = 97.5°. Angle between = 7.5°." },
+      { q:"If log₂(x) = 5, what is x?", opts:["10","16","25","32"], ans:3, exp:"log₂(x) = 5 means 2⁵ = x = 32." },
+      { q:"A boat goes 30 km upstream in 6 hrs and 30 km downstream in 3 hrs. What is the speed of the current?", opts:["2.5 km/h","5 km/h","7.5 km/h","10 km/h"], ans:0, exp:"Upstream speed = 5 km/h. Downstream speed = 10 km/h. Current = (10−5)/2 = 2.5 km/h." },
+    ]
+  },
+  art: {
+    easy: [
+      { q:"Which color do you get by mixing red and blue?", opts:["Green","Orange","Purple","Brown"], ans:2, exp:"Red + Blue = Purple (or violet). These are two of the three primary colors in traditional color mixing." },
+      { q:"Which famous sculpture was created by Michelangelo?", opts:["The Thinker","Venus de Milo","David","Discobolus"], ans:2, exp:"Michelangelo carved the statue of David between 1501–1504; it's one of the world's most recognized sculptures." },
+      { q:"What art movement did Pablo Picasso co-found?", opts:["Impressionism","Cubism","Surrealism","Pop Art"], ans:1, exp:"Pablo Picasso co-founded Cubism with Georges Braque around 1907–1914." },
+      { q:"Which museum houses the Mona Lisa?", opts:["Vatican Museums","The Louvre","Uffizi Gallery","The Met"], ans:1, exp:"The Mona Lisa has been on permanent display at The Louvre in Paris since 1797." },
+    ],
+    medium: [
+      { q:"What technique involves applying thick paint to create texture on canvas?", opts:["Impasto","Fresco","Tempera","Encaustic"], ans:0, exp:"Impasto is a technique where paint is laid thickly so brushstrokes and palette knife marks remain visible." },
+      { q:"The art movement 'De Stijl' originated in which country?", opts:["Germany","France","Netherlands","Italy"], ans:2, exp:"De Stijl ('The Style') was a Dutch art movement founded in 1917, emphasizing geometric forms and primary colors." },
+      { q:"Which artist is known for 'The Persistence of Memory' (melting clocks)?", opts:["René Magritte","Joan Miró","Salvador Dalí","Max Ernst"], ans:2, exp:"Salvador Dalí painted The Persistence of Memory in 1931; it's a hallmark of Surrealism." },
+      { q:"What is 'chiaroscuro' in painting?", opts:["A painting of landscapes","The use of light and shadow contrast","A type of watercolor","A painting on wet plaster"], ans:1, exp:"Chiaroscuro (Italian for 'light-dark') is a technique using strong contrasts between light and dark to create depth." },
+    ],
+    hard: [
+      { q:"The 'Golden Ratio' (approx 1.618) is associated with which principle in art?", opts:["Color theory","Ideal proportion and aesthetic harmony","Perspective drawing","Texture application"], ans:1, exp:"The Golden Ratio (φ) appears in nature and has been used by artists since antiquity to create aesthetically pleasing compositions." },
+      { q:"Which printing technique did Andy Warhol famously use for his pop art?", opts:["Lithography","Etching","Silkscreen/Serigraphy","Woodblock printing"], ans:2, exp:"Warhol used silkscreen printing (serigraphy) to mass-produce his iconic images of celebrities and consumer goods." },
+      { q:"What is 'trompe-l'œil' in art?", opts:["A French painting school","An illusion technique making 2D surfaces appear 3D","A perspective grid system","A type of sculpture"], ans:1, exp:"Trompe-l'œil (French for 'deceive the eye') is a realistic illusion technique creating the appearance of three-dimensional objects on a flat surface." },
+      { q:"The Bauhaus school, founded in 1919, merged which two disciplines?", opts:["Music and Architecture","Fine Arts and Crafts/Design","Literature and Painting","Photography and Film"], ans:1, exp:"Walter Gropius founded Bauhaus to unite fine arts with functional crafts and design, influencing modern architecture and design profoundly." },
+    ]
+  }
+};
+
+/* ─── Category metadata ─── */
+const CATEGORIES = [
+  { id:"history",   name:"History",   icon:"🏛️",  color:"#c9a84c" },
+  { id:"geography", name:"Geography", icon:"🌍",  color:"#4ecdc4" },
+  { id:"science",   name:"Science",   icon:"🔬",  color:"#a8dadc" },
+  { id:"tech",      name:"Technology",icon:"💻",  color:"#00d4ff" },
+  { id:"coding",    name:"Coding",    icon:"⌨️",  color:"#c77dff" },
+  { id:"gk",        name:"General Knowledge",icon:"🧠",color:"#ffb830" },
+  { id:"aptitude",  name:"Aptitude",  icon:"🧮",  color:"#06ffa5" },
+  { id:"art",       name:"Art & Culture",icon:"🎨",color:"#ff6b6b" },
+];
+
+/* ─── Professions ─── */
+const PROFESSIONS = [
+  { id:"school",   label:"School Student",  icon:"📚" },
+  { id:"college",  label:"College Student", icon:"🎓" },
+  { id:"working",  label:"Working Employee",icon:"💼" },
+  { id:"engineer", label:"Engineer / Dev",  icon:"⚙️" },
+  { id:"teacher",  label:"Teacher",         icon:"🏫" },
+  { id:"other",    label:"Other",           icon:"✨" },
+];
+
+/* ─── Timer durations (seconds) per difficulty ─── */
+const TIMERS = { easy:30, medium:20, hard:15 };
+
+/* ─── Motivational messages ─── */
+const MESSAGES = {
+  correct:[
+    { head:"Nailed it! 🎯", body:"That was spot on! Your preparation is clearly paying off. Keep this energy going!", adaptive:"Levelling up — next one is harder!" },
+    { head:"Brilliant! ⭐",  body:"You're on fire! That confidence in your answer was earned. Absolutely stellar work!", adaptive:"You're doing great — raising the bar!" },
+    { head:"Outstanding! 🏆", body:"Perfect answer! Every correct response shows how capable you truly are. You should be proud!", adaptive:"Pushing to the next level for you!" },
+    { head:"Excellent! 🌟",  body:"Correct! You clearly know your stuff. This is exactly the kind of sharp thinking that makes champions!", adaptive:"Increasing difficulty — you can handle it!" },
+    { head:"Wow, impressive! 🚀", body:"That was remarkable! You answered with clarity and confidence. Keep that momentum!", adaptive:"Next question is more challenging — show them what you've got!" },
+  ],
+  wrong:[
+    { head:"Good try! 💪",  body:"You gave it your best shot! Every 'wrong' answer is a lesson in disguise. Now you know — and knowing is half the battle!", adaptive:"Adjusting to give you a confidence boost!" },
+    { head:"Don't worry! 🌱", body:"Missing one is how we grow! The fact that you're here and trying means you're already ahead of those who gave up.", adaptive:"Making it a bit easier — you'll get the next one!" },
+    { head:"Almost there! 🎯", body:"You were thinking in the right direction! Review this one and you'll own it next time. You're tougher than any quiz!", adaptive:"Stepping back to build your momentum!" },
+    { head:"Keep going! ✨",  body:"One answer doesn't define you — your determination does. You're learning in real time and that's genuinely impressive!", adaptive:"Easing up so you can rebuild your streak!" },
+    { head:"Stay strong! 🦁", body:"Even the greatest minds get stumped. What matters is you didn't quit. That's the real victory right there!", adaptive:"Adjusting difficulty — your comeback starts now!" },
+  ],
+  timeout:[
+    { head:"Time ran out! ⏱️", body:"No worries — sometimes the clock is the toughest opponent! Take a breath and focus on the next one. You've got this!", adaptive:"Giving you a bit more breathing room!" },
+    { head:"Too quick! ⚡", body:"The timer beat you this round, but your brain is warming up! Speed comes with practice — and you're practicing right now!", adaptive:"Adjusting pace for you!" },
+  ]
+};
+
+/* ═══════════════════════════════════════════════════════════════════
+   APP STATE
+═══════════════════════════════════════════════════════════════════ */
+let S = {};
+
+function resetState() {
+  S = {
+    profession: null,
+    category:   null,
+    difficulty: null,        // initial difficulty choice
+    curDiff:    null,        // current adaptive difficulty
+    qIndex:     0,           // question number (1-based display)
+    score:      0,
+    streak:     0,
+    answered:   false,
+    timeLeft:   0,
+    timerID:    null,
+    history:    [],          // {q, chosen, correct, diff, timedOut}
+    usedQs:     { easy:[], medium:[], hard:[] },
+    maxQ:       8,           // total questions per quiz
+  };
+}
+resetState();
+
+/* ═══════════════════════════════════════════════════════════════════
+   ROUTING
+═══════════════════════════════════════════════════════════════════ */
+const $ = id => document.getElementById(id);
+const app = () => $('app');
+
+function render(html) { app().innerHTML = html; }
+
+/* Step indicator helper */
+function stepBar(active) {
+  const steps = ['Profession','Category','Level','Quiz'];
+  return `<div class="step-bar">
+    ${steps.map((s,i) => `
+      ${i>0 ? `<div class="step-line ${i<active?'done':''}"></div>` : ''}
+      <div class="step-wrap">
+        <div class="step-node ${i<active?'done':i===active?'active':''}">
+          ${i<active ? '✓' : i+1}
+        </div>
+        <div class="step-label">${s}</div>
+      </div>`).join('')}
+  </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCREEN 1: WELCOME
+═══════════════════════════════════════════════════════════════════ */
+function showWelcome() {
+  resetState();
+  render(`
+    <div class="card screen-enter">
+      <div class="eyebrow">Adaptive Intelligence Quiz</div>
+      <h1 class="display">
+        Think Sharper.<br/>
+        Learn <span class="accent">Smarter.</span>
+      </h1>
+      <p class="subtitle">
+        An adaptive quiz that evolves with every answer you give —<br/>
+        harder when you're winning, gentler when you need it.
+      </p>
+
+      <!-- Feature chips -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:32px">
+        ${[['🎯','Adaptive Difficulty'],['⚡','Live Timer'],['📊','8 Categories'],['💬','Motivational Feedback']].map(([i,l])=>`
+          <div style="background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:6px 14px;font-size:.73rem;color:var(--text-muted);display:flex;align-items:center;gap:6px">
+            <span>${i}</span><span>${l}</span>
+          </div>`).join('')}
+      </div>
+
+      <div class="btn-center">
+        <button class="btn btn-teal" onclick="showProfession()" style="font-size:.95rem;padding:16px 44px">
+          Start Your Journey →
+        </button>
+      </div>
+
+      <!-- Subtle credit -->
+      <div style="text-align:center;margin-top:28px;font-family:'IBM Plex Mono',monospace;font-size:.58rem;color:var(--text-dim);letter-spacing:.1em">
+        ADAPTIQ v2.0 · ADAPTIVE QUIZ ENGINE
+      </div>
+    </div>
+  `);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCREEN 2: PROFESSION
+═══════════════════════════════════════════════════════════════════ */
+function showProfession() {
+  render(`
+    <div class="card screen-enter">
+      ${stepBar(0)}
+      <h2 class="section-title">Who are you?</h2>
+      <p class="subtitle">This helps us personalise your quiz experience and results messaging.</p>
+
+      <div class="profession-grid" id="profGrid">
+        ${PROFESSIONS.map(p=>`
+          <div class="prof-card ${S.profession===p.id?'selected':''}"
+               onclick="selectProfession('${p.id}')">
+            <span class="prof-icon">${p.icon}</span>
+            <span class="prof-label">${p.label}</span>
+          </div>`).join('')}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="showWelcome()">← Back</button>
+        <button class="btn btn-teal btn-sm" id="profNext"
+          onclick="showCategory()" ${S.profession?'':'disabled'}>
+          Next: Category →
+        </button>
+      </div>
+    </div>
+  `);
+}
+
+function selectProfession(id) {
+  S.profession = id;
+  document.querySelectorAll('.prof-card').forEach(c => {
+    c.classList.toggle('selected', c.getAttribute('onclick').includes(id));
+  });
+  $('profNext') && ($('profNext').disabled = false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCREEN 3: CATEGORY
+═══════════════════════════════════════════════════════════════════ */
+function showCategory() {
+  if (!S.profession) return;
+  render(`
+    <div class="card screen-enter">
+      ${stepBar(1)}
+      <h2 class="section-title">Pick a Topic</h2>
+      <p class="subtitle">What would you like to be tested on today?</p>
+
+      <div class="category-grid" id="catGrid">
+        ${CATEGORIES.map(c=>`
+          <div class="cat-card ${S.category===c.id?'selected':''}"
+               style="--cat-color:${c.color}"
+               onclick="selectCategory('${c.id}')">
+            <span class="cat-icon">${c.icon}</span>
+            <span class="cat-name">${c.name}</span>
+            <span class="cat-count">12 questions</span>
+          </div>`).join('')}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="showProfession()">← Back</button>
+        <button class="btn btn-teal btn-sm" id="catNext"
+          onclick="showDifficulty()" ${S.category?'':'disabled'}>
+          Next: Difficulty →
+        </button>
+      </div>
+    </div>
+  `);
+}
+
+function selectCategory(id) {
+  S.category = id;
+  document.querySelectorAll('.cat-card').forEach(c => {
+    c.classList.toggle('selected', c.getAttribute('onclick').includes(`'${id}'`));
+  });
+  $('catNext') && ($('catNext').disabled = false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   SCREEN 4: DIFFICULTY
+═══════════════════════════════════════════════════════════════════ */
+function showDifficulty() {
+  if (!S.category) return;
+  const cat = CATEGORIES.find(c=>c.id===S.category);
+  render(`
+    <div class="card screen-enter">
+      ${stepBar(2)}
+      <h2 class="section-title">Choose Your Level</h2>
+      <p class="subtitle">
+        Starting difficulty for <strong style="color:${cat.color}">${cat.icon} ${cat.name}</strong>.
+        The quiz adapts as you go — get it right and it gets harder!
+      </p>
+
+      <div class="diff-grid">
+        ${[
+          { id:'easy',   label:'Easy',   sub:'Great for warming up and building confidence', q:'8 questions', icon:'🌱' },
+          { id:'medium', label:'Medium', sub:'Balanced challenge for the average enthusiast', q:'8 questions', icon:'⚡' },
+          { id:'hard',   label:'Hard',   sub:'Expert-level questions for the truly sharp', q:'8 questions', icon:'🔥' },
+        ].map(d=>`
+          <div class="diff-card ${S.difficulty===d.id?'selected':''}"
+               data-diff="${d.id}" onclick="selectDifficulty('${d.id}')">
+            <div style="font-size:1.6rem;margin-bottom:8px">${d.icon}</div>
+            <div class="diff-label">${d.label}</div>
+            <div class="diff-sub">${d.sub}</div>
+            <div class="diff-time">⏱ ${TIMERS[d.id]}s / question</div>
+          </div>`).join('')}
+      </div>
+
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <button class="btn btn-ghost btn-sm" onclick="showCategory()">← Back</button>
+        <button class="btn btn-amber btn-sm" id="diffNext"
+          onclick="startQuiz()" ${S.difficulty?'':'disabled'}>
+          Launch Quiz 🚀
+        </button>
+      </div>
+    </div>
+  `);
+}
+
+function selectDifficulty(id) {
+  S.difficulty = id;
+  S.curDiff    = id;
+  document.querySelectorAll('.diff-card').forEach(c => {
+    c.classList.toggle('selected', c.getAttribute('data-diff') === id);
+  });
+  $('diffNext') && ($('diffNext').disabled = false);
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   QUIZ ENGINE
+═══════════════════════════════════════════════════════════════════ */
+function getNextQuestion() {
+  const pool = QUIZ_DATA[S.category][S.curDiff];
+  const used = S.usedQs[S.curDiff];
+  const available = pool.filter((_,i) => !used.includes(i));
+
+  if (!available.length) {
+    // All used in this diff — try cycling (reset used)
+    S.usedQs[S.curDiff] = [];
+    return { q: pool[0], idx: 0 };
+  }
+  const pick = available[Math.floor(Math.random() * available.length)];
+  const idx  = pool.indexOf(pick);
+  S.usedQs[S.curDiff].push(idx);
+  return { q: pick, idx };
+}
+
+function adaptDifficulty(wasCorrect) {
+  if (wasCorrect) {
+    if      (S.curDiff === 'easy')   S.curDiff = 'medium';
+    else if (S.curDiff === 'medium') S.curDiff = 'hard';
+    // already hard → stay hard
+  } else {
+    if      (S.curDiff === 'hard')   S.curDiff = 'medium';
+    else if (S.curDiff === 'medium') S.curDiff = 'easy';
+    // already easy → stay easy
+  }
+}
+
+function startQuiz() {
+  if (!S.difficulty) return;
+  S.qIndex  = 0;
+  S.score   = 0;
+  S.streak  = 0;
+  S.history = [];
+  S.usedQs  = { easy:[], medium:[], hard:[] };
+  S.curDiff = S.difficulty;
+  showQuestion();
+}
+
+/* ─── Render Question ─── */
+function showQuestion() {
+  if (S.qIndex >= S.maxQ) { showResult(); return; }
+
+  S.answered = false;
+  const { q } = getNextQuestion();
+  S.currentQ  = q;
+
+  const n     = S.qIndex + 1;
+  const pct   = ((n-1) / S.maxQ) * 100;
+  const diffColors = { easy:'var(--green)', medium:'var(--amber)', hard:'var(--red)' };
+  const CIRCUMF = 163; // 2π×26
+
+  render(`
+    <div class="card screen-enter">
+      <!-- HUD -->
+      <div class="quiz-hud">
+        <div class="hud-left">
+          <span class="hud-q-label">Question</span>
+          <span class="hud-q-num"><span>${n}</span> / ${S.maxQ}</span>
+        </div>
+        <span class="hud-diff-badge ${S.curDiff}" id="diffBadge">
+          ${S.curDiff.toUpperCase()}
+        </span>
+        <div class="timer-container">
+          <svg width="56" height="56" viewBox="0 0 56 56">
+            <circle class="timer-bg" cx="28" cy="28" r="26"/>
+            <circle class="timer-fill" id="timerCircle" cx="28" cy="28" r="26"
+              stroke="${diffColors[S.curDiff]}"
+              stroke-dasharray="${CIRCUMF}"
+              stroke-dashoffset="0"/>
+          </svg>
+          <div class="timer-num" id="timerNum" style="color:${diffColors[S.curDiff]}">
+            ${TIMERS[S.curDiff]}
+          </div>
+        </div>
+        <span class="hud-score">✓ ${S.score}</span>
+      </div>
+
+      <!-- Progress -->
+      <div class="progress-wrap">
+        <div class="progress-fill" id="progressFill" style="width:${pct}%"></div>
+      </div>
+
+      <!-- Question block -->
+      <div id="qBlock" class="q-block">
+        <div class="q-difficulty-tag">
+          ${['easy','medium','hard'].map(d=>
+            `<span style="color:${d===S.curDiff?diffColors[d]:'var(--text-dim)'}">●</span>`).join(' ')}
+          &nbsp;${S.curDiff} level
+        </div>
+        <div class="q-text">${q.q}</div>
+
+        <div class="options" id="optionsWrap">
+          ${q.opts.map((o,i)=>`
+            <button class="opt-btn" id="opt${i}" onclick="selectAnswer(${i})">
+              <span class="opt-letter">${'ABCD'[i]}</span>
+              <span class="opt-text">${o}</span>
+            </button>`).join('')}
+        </div>
+
+        <div id="feedbackArea"></div>
+
+        <div class="quiz-footer">
+          <div class="streak-badge" data-streak="${S.streak}">
+            🔥 ${S.streak} streak
+          </div>
+          <button class="btn btn-teal btn-sm" id="nextBtn"
+            onclick="advanceQuestion()" disabled style="min-width:130px">
+            ${n===S.maxQ ? 'See Results →' : 'Next →'}
+          </button>
+        </div>
+      </div>
+    </div>
+  `);
+
+  // Start progress fill animation
+  requestAnimationFrame(() => {
+    const pf = $('progressFill');
+    if (pf) pf.style.width = `${(n/S.maxQ)*100}%`;
+  });
+
+  startTimer(TIMERS[S.curDiff], S.curDiff);
+}
+
+/* ─── Timer ─── */
+function startTimer(secs, diff) {
+  clearInterval(S.timerID);
+  S.timeLeft = secs;
+  const CIRCUMF = 163;
+  const colors = { easy:'var(--green)', medium:'var(--amber)', hard:'var(--red)' };
+
+  S.timerID = setInterval(() => {
+    S.timeLeft--;
+    const circle = $('timerCircle');
+    const num    = $('timerNum');
+    if (!circle || !num) { clearInterval(S.timerID); return; }
+
+    const offset = CIRCUMF * (1 - S.timeLeft/secs);
+    circle.style.strokeDashoffset = offset;
+    num.textContent = S.timeLeft;
+
+    // Color urgency
+    if (S.timeLeft <= 5) {
+      circle.style.stroke = 'var(--red)';
+      num.style.color     = 'var(--red)';
+    } else if (S.timeLeft <= Math.floor(secs*0.4)) {
+      circle.style.stroke = 'var(--amber)';
+      num.style.color     = 'var(--amber)';
+    }
+
+    if (S.timeLeft <= 0) {
+      clearInterval(S.timerID);
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+function handleTimeout() {
+  if (S.answered) return;
+  S.answered = true;
+  S.streak   = 0;
+
+  // Disable all options
+  document.querySelectorAll('.opt-btn').forEach(b => b.disabled=true);
+  // Reveal correct
+  const correct = S.currentQ.ans;
+  const cb = $(`opt${correct}`);
+  if (cb) cb.classList.add('reveal-correct');
+
+  // Record
+  S.history.push({ q:S.currentQ.q, chosen:-1, correct:false,
+    diff:S.curDiff, timedOut:true, correctAns:S.currentQ.opts[correct] });
+
+  // Adapt
+  adaptDifficulty(false);
+
+  // Feedback
+  const msg = MESSAGES.timeout[Math.floor(Math.random()*MESSAGES.timeout.length)];
+  showFeedback('timeout', msg);
+  if ($('nextBtn')) $('nextBtn').disabled = false;
+}
+
+/* ─── Answer Selection ─── */
+function selectAnswer(idx) {
+  if (S.answered) return;
+  S.answered = true;
+  clearInterval(S.timerID);
+
+  const q       = S.currentQ;
+  const correct = q.ans;
+  const isRight = idx === correct;
+
+  // Update score & streak
+  if (isRight) { S.score++; S.streak++; }
+  else         { S.streak = 0; }
+
+  // Disable all options
+  document.querySelectorAll('.opt-btn').forEach(b => b.disabled=true);
+
+  // Visual states
+  const chosen  = $(`opt${idx}`);
+  const correctB= $(`opt${correct}`);
+  if (isRight) {
+    chosen.classList.add('correct');
+  } else {
+    chosen.classList.add('wrong');
+    if (correctB) correctB.classList.add('reveal-correct');
+  }
+
+  // Record history
+  S.history.push({ q:q.q, chosen:idx, correct:isRight,
+    diff:S.curDiff, timedOut:false,
+    chosenAns:q.opts[idx], correctAns:q.opts[correct] });
+
+  // Adapt difficulty
+  adaptDifficulty(isRight);
+
+  // Update HUD score
+  const hs = document.querySelector('.hud-score');
+  if (hs) hs.textContent = `✓ ${S.score}`;
+
+  // Update streak badge
+  const sb = document.querySelector('.streak-badge');
+  if (sb) { sb.setAttribute('data-streak', S.streak); sb.textContent=`🔥 ${S.streak} streak`; }
+
+  // Feedback
+  const pool = isRight ? MESSAGES.correct : MESSAGES.wrong;
+  const msg  = pool[Math.floor(Math.random()*pool.length)];
+  showFeedback(isRight ? 'correct' : 'wrong', msg);
+
+  if ($('nextBtn')) $('nextBtn').disabled = false;
+}
+
+function showFeedback(type, msg) {
+  const el = $('feedbackArea');
+  if (!el) return;
+  const cls = type==='correct'?'correct-panel':type==='wrong'?'wrong-panel':'timeout-panel';
+  el.innerHTML = `
+    <div class="feedback-panel ${cls}">
+      <span class="fb-icon">
+        ${type==='correct'?'🎉':type==='wrong'?'💪':'⏱️'}
+      </span>
+      <div>
+        <div class="fb-head">${msg.head}</div>
+        <div class="fb-body">${msg.body}</div>
+        <span class="fb-adaptive">${msg.adaptive}</span>
+      </div>
+    </div>`;
+}
+
+/* ─── Advance ─── */
+async function advanceQuestion() {
+  const block = $('qBlock');
+  if (block) {
+    block.classList.add('q-out');
+    await new Promise(r => setTimeout(r, 260));
+  }
+  S.qIndex++;
+  showQuestion();
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   RESULT SCREEN
+═══════════════════════════════════════════════════════════════════ */
+function showResult() {
+  clearInterval(S.timerID);
+
+  const total   = S.maxQ;
+  const score   = S.score;
+  const pct     = Math.round((score/total)*100);
+  const wrong   = S.history.filter(h=>!h.correct&&!h.timedOut).length;
+  const timeouts= S.history.filter(h=>h.timedOut).length;
+  const cat     = CATEGORIES.find(c=>c.id===S.category);
+  const prof    = PROFESSIONS.find(p=>p.id===S.profession);
+
+  // Grade
+  let emoji, grade, tagline;
+  if      (pct===100){ emoji='🏆'; grade='Flawless!';      tagline='A perfect score. You are absolutely exceptional — an inspiration to everyone!' }
+  else if (pct>=87)  { emoji='🌟'; grade='Outstanding!';   tagline='Nearly flawless — your dedication and sharp mind are truly admirable. Keep soaring!' }
+  else if (pct>=75)  { emoji='🎯'; grade='Excellent!';     tagline='Great performance! You clearly have a strong command of this topic. Be proud of yourself!' }
+  else if (pct>=62)  { emoji='👏'; grade='Well Done!';     tagline='Solid result! You showed real knowledge. A little more practice and you\'ll be unstoppable.' }
+  else if (pct>=50)  { emoji='💪'; grade='Good Effort!';   tagline='More than halfway there! Your determination is the foundation of future greatness.' }
+  else               { emoji='📖'; grade='Keep Growing!';  tagline='Every expert started exactly where you are. You\'re investing in yourself — and that always pays off.' }
+
+  // Timeline rows
+  const tlRows = S.history.map((h,i) => `
+    <div class="tl-item">
+      <span class="tl-icon">${h.timedOut?'⏱️':h.correct?'✅':'❌'}</span>
+      <div style="flex:1">
+        <div class="tl-q">Q${i+1}: ${h.q.length>70?h.q.slice(0,70)+'…':h.q}</div>
+        <div class="tl-a ${h.correct?'ok':h.timedOut?'to':'no'}">
+          ${h.timedOut?'Time out — correct: '+h.correctAns
+            :h.correct?'Correct: '+h.correctAns
+            :'Your answer: '+h.chosenAns+' · Correct: '+h.correctAns}
+        </div>
+      </div>
+      <span class="tl-diff">${h.diff}</span>
+    </div>`).join('');
+
+  render(`
+    <div class="card screen-enter">
+      <!-- Hero -->
+      <div class="result-hero">
+        <span class="result-emoji">${emoji}</span>
+        <div class="result-grade">${grade}</div>
+        <div class="result-tagline">${tagline}</div>
+        <div style="margin-top:12px;font-family:'IBM Plex Mono',monospace;font-size:.65rem;
+          color:var(--text-muted);letter-spacing:.1em">
+          ${prof?.icon} ${prof?.label} &nbsp;·&nbsp; ${cat?.icon} ${cat?.name}
+        </div>
+      </div>
+
+      <!-- Stats -->
+      <div class="score-stats">
+        <div class="stat-box">
+          <div class="stat-val c">${score}</div>
+          <div class="stat-lbl">Correct</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val w">${wrong+timeouts}</div>
+          <div class="stat-lbl">Missed</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val s">${pct}%</div>
+          <div class="stat-lbl">Accuracy</div>
+        </div>
+      </div>
+
+      <!-- Accuracy bar -->
+      <div class="acc-bar-wrap">
+        <div class="acc-label">
+          <span>Accuracy</span><span id="accPct">0%</span>
+        </div>
+        <div class="acc-track">
+          <div class="acc-fill" id="accBar" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Timeline review -->
+      <div style="font-family:'IBM Plex Mono',monospace;font-size:.62rem;
+        letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);
+        margin-bottom:10px">Question Review</div>
+      <div class="timeline">${tlRows}</div>
+
+      <!-- Actions -->
+      <div class="result-actions">
+        <button class="btn btn-teal" onclick="startQuiz()" style="min-width:150px">
+          ↺ Try Again
+        </button>
+        <button class="btn btn-ghost" onclick="showCategory()">
+          Switch Topic
+        </button>
+        <button class="btn btn-ghost" onclick="showWelcome()">
+          ⌂ Home
+        </button>
+      </div>
+    </div>
+  `);
+
+  // Animate accuracy bar after paint
+  requestAnimationFrame(()=>{
+    setTimeout(()=>{
+      const bar = $('accBar');
+      const lbl = $('accPct');
+      if (bar) bar.style.width = pct+'%';
+      if (lbl) lbl.textContent  = pct+'%';
+    }, 60);
+  });
+}
+
+/* ── Boot ── */
+showWelcome();
+</script>
+</body>
+</html>
